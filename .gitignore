@@ -1,0 +1,6 @@
+.tools/
+*.kubeconfig
+*.crt
+*.key
+*.csr
+demo/output/

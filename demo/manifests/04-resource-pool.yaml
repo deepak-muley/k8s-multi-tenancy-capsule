@@ -1,0 +1,20 @@
+# Administrators publish a pool. Tenant namespaces claim a slice of it.
+# defaultsZero starts every selected namespace at zero until a claim lands.
+# https://projectcapsule.dev/docs/resource-management/resourcepools/
+apiVersion: capsule.clastix.io/v1beta2
+kind: ResourcePool
+metadata:
+  name: solar-compute
+spec:
+  config:
+    defaultsZero: true
+  # Only namespaces that opt in. solar-prod stays out so QoS and
+  # object-count labs are not forced to declare CPU requests.
+  selectors:
+    - matchLabels:
+        capsule.clastix.io/tenant: solar
+        demo.example/pool: claim
+  quota:
+    hard:
+      requests.cpu: "500m"
+      requests.memory: 256Mi

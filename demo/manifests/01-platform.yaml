@@ -1,0 +1,82 @@
+# Cluster classes the edge and scheduling labs allow or deny.
+# These are ordinary Kubernetes objects. Capsule only references them.
+# https://kubernetes.io/docs/concepts/storage/storage-classes/
+# https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+# https://kubernetes.io/docs/concepts/containers/runtime-class/
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: tenant-standard
+  labels:
+    env: tenant
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "false"
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: platform-only
+  labels:
+    env: platform
+provisioner: rancher.io/local-path
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: tenant-nginx
+  labels:
+    env: tenant
+spec:
+  controller: example.com/ingress-nginx
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: platform-nginx
+  labels:
+    env: platform
+spec:
+  controller: example.com/ingress-nginx
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: tenant-default
+  labels:
+    env: tenant
+value: 1000
+preemptionPolicy: Never
+globalDefault: false
+description: Default priority for the sched tenant
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: platform-critical
+  labels:
+    env: platform
+value: 1000000
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: Not available to tenants
+---
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: tenant-runc
+  labels:
+    env: tenant
+handler: runc
+---
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: platform-gvisor
+  labels:
+    env: platform
+handler: runsc

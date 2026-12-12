@@ -1,0 +1,84 @@
+# KinD install of Capsule 0.15.2 with the API proxy.
+# Mirrors the official quickstart, plus the RBAC and custom-quota webhook
+# this walkthrough exercises.
+# https://projectcapsule.dev/docs/quickstart/
+# https://projectcapsule.dev/docs/operating/setup/installation/
+# https://projectcapsule.dev/docs/resource-management/customquotas/
+
+crds:
+  install: true
+
+certManager:
+  generateCertificates: false
+
+tls:
+  enableController: true
+  create: true
+
+# Tenant owners may create the namespaced Capsule resources used in later labs.
+# https://projectcapsule.dev/docs/replications/tenant/
+# https://projectcapsule.dev/docs/resource-management/resourcepools/
+rbac:
+  resources:
+    create: true
+    labels:
+      rbac.authorization.k8s.io/aggregate-to-admin: "true"
+  resourcepoolclaims:
+    create: true
+    labels:
+      rbac.authorization.k8s.io/aggregate-to-admin: "true"
+  customquotas:
+    create: true
+    labels:
+      rbac.authorization.k8s.io/aggregate-to-admin: "true"
+
+manager:
+  options:
+    # Lets a tenant owner promote a ServiceAccount inside the tenant.
+    # https://projectcapsule.dev/docs/operating/setup/configuration/
+    allowServiceAccountPromotion: true
+    users:
+      - kind: Group
+        name: projectcapsule.dev
+
+webhooks:
+  hooks:
+    calculations:
+      enabled: true
+      failurePolicy: Fail
+      matchPolicy: Equivalent
+      namespaceSelector:
+        matchExpressions:
+          - key: capsule.clastix.io/tenant
+            operator: Exists
+      matchConditions:
+        - name: ignore-subresources
+          expression: '!has(request.subResource) || request.subResource == ""'
+      rules:
+        - apiGroups: [""]
+          apiVersions: ["v1"]
+          operations: ["CREATE", "UPDATE", "DELETE"]
+          resources: ["configmaps", "pods"]
+          scope: Namespaced
+
+# Subchart: https://projectcapsule.dev/docs/proxy/setup/installation/
+proxy:
+  enabled: true
+  certManager:
+    generateCertificates: false
+  options:
+    additionalSANs:
+      - localhost
+      - 127.0.0.1
+    generateCertificates: true
+    leaderElection: true
+    roleBindingReflector: true
+    extraArgs:
+      - --feature-gates=ProxyClusterScoped=true
+  service:
+    type: NodePort
+  kind: DaemonSet
+  daemonset:
+    hostNetwork: true
+  serviceMonitor:
+    enabled: false

@@ -1,0 +1,27 @@
+# Label-filtered cluster-scoped reads. These grants exist only on the proxy
+# path. They do not create ClusterRoles.
+# https://projectcapsule.dev/docs/proxy/proxysettings/
+apiVersion: capsule.clastix.io/v1beta1
+kind: GlobalProxySettings
+metadata:
+  name: shared-classes
+spec:
+  rules:
+    - subjects:
+        - kind: User
+          name: alice
+        - kind: User
+          name: bob
+      clusterResources:
+        - apiGroups: ["storage.k8s.io"]
+          resources: ["storageclasses"]
+          operations: ["List"]
+          selector:
+            matchLabels:
+              env: tenant
+        - apiGroups: ["networking.k8s.io"]
+          resources: ["ingressclasses"]
+          operations: ["List"]
+          selector:
+            matchLabels:
+              env: tenant

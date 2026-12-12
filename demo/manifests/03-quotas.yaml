@@ -1,0 +1,17 @@
+# One shared budget for every solar namespace. A per-namespace ResourceQuota
+# would give each namespace the full amount.
+# https://projectcapsule.dev/docs/resource-management/globalresourcequota/
+# https://kubernetes.io/docs/concepts/policy/resource-quotas/
+apiVersion: capsule.clastix.io/v1beta2
+kind: GlobalResourceQuota
+metadata:
+  name: solar-objects
+spec:
+  namespaceSelectors:
+    - matchLabels:
+        capsule.clastix.io/tenant: solar
+  quota:
+    hard:
+      pods: "6"
+      services: "8"
+      count/configmaps: "20"

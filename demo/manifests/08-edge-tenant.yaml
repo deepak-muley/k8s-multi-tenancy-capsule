@@ -1,0 +1,57 @@
+# A third tenant used only to show admission controls that would get in the
+# way of the solar workload labs: hostnames, service types, storage classes,
+# ingress classes, priority, runtime, images, and pull policy.
+# https://projectcapsule.dev/docs/tenants/enforcement/
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantOwner
+metadata:
+  name: carol
+  labels:
+    projectcapsule.dev/tenant: edge
+spec:
+  kind: User
+  name: carol
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: Tenant
+metadata:
+  name: edge
+spec:
+  owners:
+    - kind: User
+      name: carol
+  namespaceOptions:
+    quota: 2
+  forceTenantPrefix: true
+  preventDeletion: true
+  containerRegistries:
+    allowed:
+      - registry.k8s.io
+  imagePullPolicies:
+    - Always
+  serviceOptions:
+    externalIPs:
+      allowed: []
+    allowedServices:
+      nodePort: false
+      externalName: false
+      loadBalancer: false
+  ingressOptions:
+    allowedHostnames:
+      allowedRegex: "^.*\\.edge\\.example\\.com$"
+    hostnameCollisionScope: Cluster
+    allowWildcardHostnames: false
+    allowedClasses:
+      matchLabels:
+        env: tenant
+  storageClasses:
+    default: tenant-standard
+    matchLabels:
+      env: tenant
+  priorityClasses:
+    default: tenant-default
+    matchLabels:
+      env: tenant
+  runtimeClasses:
+    matchLabels:
+      env: tenant

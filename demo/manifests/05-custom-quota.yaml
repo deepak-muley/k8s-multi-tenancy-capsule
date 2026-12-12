@@ -1,0 +1,22 @@
+# Counts objects native ResourceQuota does not need to special-case:
+# ConfigMaps carrying a team label. The calculations webhook must be enabled
+# or this object only reports usage and never denies.
+# https://projectcapsule.dev/docs/resource-management/customquotas/
+apiVersion: capsule.clastix.io/v1beta2
+kind: GlobalCustomQuota
+metadata:
+  name: solar-team-configmaps
+spec:
+  limit: 2
+  options:
+    emitMetricPerClaimUsage: false
+  namespaceSelectors:
+    - matchLabels:
+        capsule.clastix.io/tenant: solar
+  sources:
+    - apiVersion: v1
+      kind: ConfigMap
+      op: count
+      selectors:
+        - matchLabels:
+            demo.example/counted: "true"

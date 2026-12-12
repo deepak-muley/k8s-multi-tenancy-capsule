@@ -1,0 +1,23 @@
+# Local multi-tenant cluster for the Capsule walkthrough.
+# The worker publishes Capsule Proxy on host port 9001.
+# Docs: https://projectcapsule.dev/docs/quickstart/
+apiVersion: kind.x-k8s.io/v1alpha4
+kind: Cluster
+name: capsule
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: ClusterConfiguration
+        apiServer:
+          extraArgs:
+            # PodNodeSelector honors the namespace annotation Capsule sets from
+            # Tenant.spec.nodeSelector. It is not in the default plugin list.
+            # https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#podnodeselector
+            enable-admission-plugins: NodeRestriction,PodNodeSelector
+  - role: worker
+    extraPortMappings:
+      - containerPort: 9001
+        hostPort: 9001
+        protocol: TCP
+        listenAddress: "127.0.0.1"

@@ -1,0 +1,30 @@
+# Pods in this tenant are pinned to nodes labeled pool=tenant.
+# Requires the PodNodeSelector admission plugin. KinD enables it by default.
+# https://projectcapsule.dev/docs/tenants/enforcement/#nodeselector
+# https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#podnodeselector
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantOwner
+metadata:
+  name: nina
+  labels:
+    projectcapsule.dev/tenant: placed
+spec:
+  kind: User
+  name: nina
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: Tenant
+metadata:
+  name: placed
+spec:
+  owners:
+    - kind: User
+      name: nina
+  namespaceOptions:
+    quota: 1
+  forceTenantPrefix: true
+  nodeSelector:
+    pool: tenant
+  containerRegistries:
+    allowed:
+      - registry.k8s.io

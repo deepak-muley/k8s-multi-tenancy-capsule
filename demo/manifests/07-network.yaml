@@ -1,0 +1,64 @@
+# Default-deny, then allow same-tenant traffic and DNS.
+# KinD's kindnet enforces native NetworkPolicy.
+# https://projectcapsule.dev/docs/operating/best-practices/networking/
+# https://kubernetes.io/docs/concepts/services-networking/network-policies/
+apiVersion: capsule.clastix.io/v1beta2
+kind: GlobalTenantResource
+metadata:
+  name: tenant-network-baseline
+spec:
+  scope: Namespace
+  resyncPeriod: 60s
+  tenantSelector:
+    matchLabels:
+      demo.example/isolate: "true"
+  resources:
+    - policy:
+        creation: Owner
+        protect: true
+        deletion: Remove
+      rawItems:
+        - apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: capsule-default-deny
+          spec:
+            podSelector: {}
+            policyTypes: [Ingress, Egress]
+        - apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: capsule-allow-same-tenant
+          spec:
+            podSelector: {}
+            policyTypes: [Ingress, Egress]
+            ingress:
+              - from:
+                  - namespaceSelector:
+                      matchLabels:
+                        capsule.clastix.io/tenant: "{{tenant.name}}"
+            egress:
+              - to:
+                  - namespaceSelector:
+                      matchLabels:
+                        capsule.clastix.io/tenant: "{{tenant.name}}"
+        - apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: capsule-allow-dns
+          spec:
+            podSelector: {}
+            policyTypes: [Egress]
+            egress:
+              - to:
+                  - namespaceSelector:
+                      matchLabels:
+                        kubernetes.io/metadata.name: kube-system
+                    podSelector:
+                      matchLabels:
+                        k8s-app: kube-dns
+                ports:
+                  - protocol: UDP
+                    port: 53
+                  - protocol: TCP
+                    port: 53

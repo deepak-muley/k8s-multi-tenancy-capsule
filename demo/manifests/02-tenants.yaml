@@ -1,0 +1,128 @@
+# Two teams on one cluster. The cluster admin owns these Tenant objects.
+# alice and bob never get cluster-admin.
+# https://projectcapsule.dev/docs/tenants/
+# https://projectcapsule.dev/docs/tenants/permissions/
+# https://projectcapsule.dev/docs/quickstart/
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantOwner
+metadata:
+  name: alice
+  labels:
+    projectcapsule.dev/tenant: solar
+    team: solar
+spec:
+  kind: User
+  name: alice
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantOwner
+metadata:
+  name: bob
+  labels:
+    projectcapsule.dev/tenant: wind
+    team: wind
+spec:
+  kind: User
+  name: bob
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantOwner
+metadata:
+  name: solar-devops
+  labels:
+    team: solar-devops
+spec:
+  kind: Group
+  name: solar-devops
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: Tenant
+metadata:
+  name: solar
+  labels:
+    demo.example/isolate: "true"
+spec:
+  owners:
+    - kind: User
+      name: alice
+      clusterRoles:
+        - admin
+        - capsule-namespace-deleter
+      # Filtered reads through Capsule Proxy only. Direct API calls stay forbidden.
+      # https://projectcapsule.dev/docs/proxy/proxysettings/
+      proxySettings:
+        - kind: StorageClasses
+          operations: ["List"]
+        - kind: IngressClasses
+          operations: ["List"]
+  permissions:
+    matchOwners:
+      - matchLabels:
+          team: solar-devops
+  additionalRoleBindings:
+    - clusterRoleName: view
+      subjects:
+        - kind: User
+          apiGroup: rbac.authorization.k8s.io
+          name: dave
+  namespaceOptions:
+    quota: 3
+    additionalMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted
+        pod-security.kubernetes.io/audit: restricted
+  forceTenantPrefix: true
+  # Current policy API. Legacy fields below are still honored and are easier
+  # to show for registries. Rules profile namespaces by label.
+  # https://projectcapsule.dev/docs/tenants/rules/
+  # https://projectcapsule.dev/docs/rules/enforcement/workloads/
+  rules:
+    - enforce:
+        action: allow
+        metadata:
+          - apiGroups: ["v1"]
+            kinds: ["Namespace"]
+            labels:
+              environment:
+                required: true
+                default: "dev"
+                values:
+                  - exact:
+                      - dev
+                      - test
+                      - prod
+    - namespaceSelector:
+        matchLabels:
+          environment: prod
+      enforce:
+        action: allow
+        workloads:
+          qosClasses:
+            - Guaranteed
+  containerRegistries:
+    allowed:
+      - docker.io
+      - registry.k8s.io
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: Tenant
+metadata:
+  name: wind
+  labels:
+    demo.example/isolate: "true"
+spec:
+  owners:
+    - kind: User
+      name: bob
+  namespaceOptions:
+    quota: 2
+    additionalMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted
+  forceTenantPrefix: true
+  containerRegistries:
+    allowed:
+      - docker.io
+      - registry.k8s.io

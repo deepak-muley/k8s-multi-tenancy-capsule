@@ -1,0 +1,29 @@
+# Applied after solar-system exists. Tenant owners can write this;
+# the controller copies it into every solar namespace.
+# https://projectcapsule.dev/docs/replications/tenant/
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantResource
+metadata:
+  name: solar-banner
+  namespace: solar-system
+spec:
+  resyncPeriod: 60s
+  # Replications impersonate this ServiceAccount. The default SA in the
+  # TenantResource namespace cannot read other namespaces, so the owner grants
+  # it edit in each tenant namespace before this object is applied.
+  # https://projectcapsule.dev/docs/operating/concepts/managed-resources/
+  serviceAccount:
+    name: replicator
+  resources:
+    - policy:
+        creation: Owner
+        protect: true
+        deletion: Remove
+      rawItems:
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: tenant-banner
+          data:
+            tenant: "{{tenant.name}}"
+            notice: "replicated by Capsule TenantResource"
