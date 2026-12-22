@@ -24,15 +24,15 @@ Work down this list. Capsule covers the rows marked in the last column. The othe
 
 | Control | Why it exists | Kubernetes primitive | Capsule's piece |
 | --- | --- | --- | --- |
-| Identity | Every request has a user or ServiceAccount | [Authentication](https://kubernetes.io/docs/reference/access-authn-authz/authentication/) | `CapsuleConfiguration.spec.users` decides who Capsule will even look at. [Configuration](https://projectcapsule.dev/docs/operating/setup/configuration/) |
-| Authorization | A team admin is not a cluster admin | [RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/) | Owners receive `admin` inside their namespaces, plus a provisioner role so they can create namespaces. They cannot `get` Tenants. |
-| Admission | RBAC cannot say "only these registries" | [Admission controllers](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/) | Validating and mutating webhooks on namespaces, pods, services, ingresses, PVCs. [Rules](https://projectcapsule.dev/docs/rules/) |
+| Identity | Every request has a user or ServiceAccount | [Authentication](https://kubernetes.io/docs/reference/access-authn-authz/authentication/) | `CapsuleConfiguration.spec.users` decides who Capsule will even look at. [Configuration](https://projectcapsule.dev/docs/operating/setup/configuration/). [How tenants work](tenants-and-permissions.md). |
+| Authorization | A team admin is not a cluster admin | [RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/) | Owners receive `admin` inside their namespaces, plus a provisioner role so they can create namespaces. They cannot `get` Tenants. [How tenants work](tenants-and-permissions.md). |
+| Admission | RBAC cannot say "only these registries" | [Admission controllers](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/) | Validating and mutating webhooks on namespaces, pods, services, ingresses, PVCs. [Rules](https://projectcapsule.dev/docs/rules/). [How admission works](admission.md). |
 | Workload hardness | A tenant must not be root on the node | [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/) | This lab stamps `pod-security.kubernetes.io/enforce=baseline` onto tenant namespaces. Restricted is the production target once images are ready. |
-| Network | Pods can talk to every pod by default | [NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | A `GlobalTenantResource` copies a default-deny policy into each tenant namespace. The CNI must enforce it. KinD's kindnet does. |
-| Spend | One namespace quota is not a team budget | [ResourceQuota](https://kubernetes.io/docs/concepts/policy/resource-quotas/) | `GlobalResourceQuota` is one budget across namespaces. `ResourcePool` lets the team subdivide it. |
-| Names | `kubectl get ns` lists the whole cluster or nothing | RBAC `list` is cluster-scoped | [Capsule Proxy](https://projectcapsule.dev/docs/proxy/) filters the list. It does not grant list on the real API server. |
+| Network | Pods can talk to every pod by default | [NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | A `GlobalTenantResource` copies a default-deny policy into each tenant namespace. The CNI must enforce it. KinD's kindnet does. [How network policies work](network-policies.md). |
+| Spend | One namespace quota is not a team budget | [ResourceQuota](https://kubernetes.io/docs/concepts/policy/resource-quotas/) | `GlobalResourceQuota` is one budget across namespaces. `ResourcePool` lets the team subdivide it. [How resource quotas work](resource-quotas.md). |
+| Names | `kubectl get ns` lists the whole cluster or nothing | RBAC `list` is cluster-scoped | [Capsule Proxy](https://projectcapsule.dev/docs/proxy/) filters the list. It does not grant list on the real API server. UIs that impersonate users must call the proxy. [Teleport and Headlamp](impersonating-apps.md). |
 | Data | Secrets and etcd are readable by the platform | Encryption at rest, separate etcd for hard isolation | Not Capsule. [Encrypting secret data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/). |
-| Nodes | Shared kernel, shared kubelet, shared image cache | Sandboxes, dedicated pools | `nodeSelector` plus the PodNodeSelector plugin pins a tenant to a pool. gVisor or Kata is a separate choice. [RuntimeClass](https://kubernetes.io/docs/concepts/containers/runtime-class/). |
+| Nodes | Shared kernel, shared kubelet, shared image cache | Sandboxes, dedicated pools | `nodeSelector` plus the PodNodeSelector plugin pins a tenant to a pool. gVisor or Kata is a separate choice. [RuntimeClass](https://kubernetes.io/docs/concepts/containers/runtime-class/). [How node placement works](node-placement.md). |
 
 A useful production write-up from the Capsule side is [Best practices](https://projectcapsule.dev/docs/operating/best-practices/) and the worked example [Tenants](https://projectcapsule.dev/docs/operating/best-practices/tenants/).
 
@@ -67,7 +67,7 @@ The source of truth is a cluster-scoped [Tenant](https://projectcapsule.dev/docs
 
 Owners are users, groups, or ServiceAccounts. Declare them on the Tenant, or create a [TenantOwner](https://projectcapsule.dev/docs/tenants/permissions/) and match it with labels. The second form is what you want when an identity provider owns group membership and you do not want to edit the Tenant for every person.
 
-Two replication objects push resources down:
+Two replication objects push resources down. The mechanism is in [how replication works](replication.md).
 
 - [GlobalTenantResource](https://projectcapsule.dev/docs/replications/global/) is cluster-scoped. Platform admins use it for NetworkPolicies and LimitRanges. `{{tenant.name}}` is rendered per destination tenant.
 - [TenantResource](https://projectcapsule.dev/docs/replications/tenant/) is namespace-scoped. The owner uses it. It impersonates a ServiceAccount that must already be allowed to write in the destination namespaces. The lab creates `replicator` for that reason.
@@ -96,7 +96,7 @@ Do these in order. The lab demonstrates the Capsule rows. The others are links y
 6. Put a GlobalResourceQuota on the tenant and a ResourcePool where teams should self-allocate. Add LimitRanges so a container cannot land with no requests and escape the pool.
 7. Allow-list registries, Ingress hosts, IngressClasses, StorageClasses, and Service types. An empty `externalIPs` list blocks a classic traffic-hijack. [Enforcement](https://projectcapsule.dev/docs/tenants/enforcement/).
 8. Turn on hostname collision detection if more than one tenant publishes Ingress. The lab uses `hostnameCollisionScope: Cluster`.
-9. Run the Capsule Proxy for every human kubeconfig and every UI that impersonates users. [Proxy setup](https://projectcapsule.dev/docs/proxy/setup/installation/).
+9. Run the Capsule Proxy for every human kubeconfig and every UI that impersonates users. [Proxy setup](https://projectcapsule.dev/docs/proxy/setup/installation/). [Teleport and Headlamp](impersonating-apps.md).
 10. Keep cluster-admin and the Capsule controller out of tenant break-glass paths. Cordon a tenant during a freeze. [Administration](https://projectcapsule.dev/docs/tenants/administration/).
 11. Back up Tenants with the rest of etcd or with Velero. [Backup and restore](https://projectcapsule.dev/docs/operating/operations/backup-restore/).
 12. Add policy for what Capsule does not see: image signatures, seccomp, AppArmor, and anything your CNI expresses better as a cluster-wide policy. [Kyverno](https://projectcapsule.dev/ecosystem/integrations/kyverno/) and [admission best practices](https://projectcapsule.dev/docs/operating/best-practices/admission-policies/) are the usual next layer.

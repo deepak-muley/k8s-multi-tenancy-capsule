@@ -4,3 +4,5 @@
 *.key
 *.csr
 demo/output/
+docs/nkp-workspaces-projects-vs-capsule.md
+

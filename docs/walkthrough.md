@@ -46,7 +46,7 @@ Patching `environment=staging` is rejected. The rule allow-list is `dev`, `test`
 
 Three namespaces fill `namespaceOptions.quota: 3` (`solar-dev`, `solar-prod`, `solar-system`). The next create returns `Cannot exceed Namespace quota`. Bob creating `solar-stolen` is rejected because bob's tenant is wind, so his prefix is `wind-`.
 
-`kubectl get tenant` shows `NAMESPACE QUOTA` 3 and `NAMESPACE COUNT` 3. Alice cannot label the Tenant object. That is cluster-scoped and she has no RBAC for it.
+`kubectl get tenant` shows `NAMESPACE QUOTA` 3 and `NAMESPACE COUNT` 3. Alice cannot label the Tenant object. That is cluster-scoped and she has no RBAC for it. Owner matching, prefix assignment, and why `get` fails are in [how tenants and permissions work](tenants-and-permissions.md).
 
 ## 2. Who can do what inside the tenant
 
@@ -60,7 +60,7 @@ Capsule writes RoleBindings in each solar namespace:
 
 `admin` here is the namespace-scoped binding of the cluster `admin` role. It does not include cluster-scoped reads. Dave can `get pods` and cannot `create pods`. Erin can `create namespaces` because the group is an owner.
 
-This is the shift the [overview](https://projectcapsule.dev/docs/overview/) describes. The cluster admin creates the Tenant once. The owner creates namespaces after that. A teammate who should only look gets a binding, not ownership.
+This is the shift the [overview](https://projectcapsule.dev/docs/overview/) describes. The cluster admin creates the Tenant once. The owner creates namespaces after that. A teammate who should only look gets a binding, not ownership. See [how tenants and permissions work](tenants-and-permissions.md).
 
 ## 3. Workload rules
 
@@ -75,7 +75,7 @@ Allowed QoS classes: Guaranteed
 
 The same pod with requests equal to limits is admitted. A pod that names `quay.io/...` is denied because `containerRegistries.allowed` is `docker.io` and `registry.k8s.io`. Images have to be fully qualified. `pause:3.10` would not match `registry.k8s.io`.
 
-`containerRegistries` prints a deprecation warning in 0.15. The replacement is a registry rule. The behavior above is what the [enforcement guide](https://projectcapsule.dev/docs/tenants/enforcement/#images-registries) still specifies.
+`containerRegistries` prints a deprecation warning in 0.15. The replacement is a registry rule. The behavior above is what the [enforcement guide](https://projectcapsule.dev/docs/tenants/enforcement/#images-registries) still specifies. Rules, legacy fields, and Pod Security labels are in [how admission works](admission.md).
 
 ## 4. One budget for the whole tenant
 
@@ -88,7 +88,7 @@ resource exceeds GlobalResourceQuota "solar-objects":
 pods (requested=1, current=6, projected=7, hard=6, exceededBy=1)
 ```
 
-Denied creates reserve quota for about two minutes. The script deletes and recreates the quota object after the check so later labs are not blocked by those reservations. On a busy cluster, size the budget with that reservation window in mind.
+Denied creates reserve quota for about two minutes. The script deletes and recreates the quota object after the check so later labs are not blocked by those reservations. On a busy cluster, size the budget with that reservation window in mind. The admission path, ResourcePool claims, and custom counts are in [how resource quotas work](resource-quotas.md).
 
 ## 5. Resource pool
 
@@ -135,6 +135,8 @@ Deleting `tenant-banner` as alice returns:
 resource tenant-banner is managed by a tenant capsule replication solar-banner/solar-system
 ```
 
+Admin vs owner replication, impersonation of `replicator`, and `protect: true` are in [how replication works](replication.md).
+
 ## 8. Network isolation
 
 `demo/manifests/07-network.yaml` follows the [networking guide](https://projectcapsule.dev/docs/operating/best-practices/networking/). For every tenant labeled `demo.example/isolate=true` it creates three NetworkPolicies:
@@ -145,7 +147,7 @@ resource tenant-banner is managed by a tenant capsule replication solar-banner/s
 
 KinD's kindnet enforces this. The lab starts `agnhost` in `solar-dev` and a client in `solar-system`. TCP to the server succeeds. The same TCP connection from `wind-a` times out. A policy that exists but is not enforced would have succeeded in both directions. [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/).
 
-Native NetworkPolicies are additive. An owner who can create another NetworkPolicy can widen access. `protect: true` stops them editing the replicated objects. It does not stop a new allow-all policy. Production either removes that RBAC or uses a CNI policy the tenant cannot create. The Capsule page says this explicitly.
+Native NetworkPolicies are additive. An owner who can create another NetworkPolicy can widen access. `protect: true` stops them editing the replicated objects. It does not stop a new allow-all policy. Production either removes that RBAC or uses a CNI policy the tenant cannot create. The Capsule page says this explicitly. Packet decision, DNS, and owner RBAC are in [how network policies work](network-policies.md).
 
 ## 9. Edge tenant: ingress, services, storage, scheduling class
 
@@ -170,7 +172,7 @@ What Capsule rejected on this cluster:
 
 The field reference is [Enforcement](https://projectcapsule.dev/docs/tenants/enforcement/). Hostname collision is the one that saves two tenants from publishing the same host to one ingress controller. [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/).
 
-Several of these fields print a deprecation warning and point at [rules](https://projectcapsule.dev/docs/rules/). The webhook behavior above is what 0.15.2 enforces today.
+Several of these fields print a deprecation warning and point at [rules](https://projectcapsule.dev/docs/rules/). The webhook behavior above is what 0.15.2 enforces today. The denial matrix and hostname collision are in [how admission works](admission.md).
 
 ## 10. Node placement
 
@@ -180,7 +182,7 @@ Several of these fields print a deprecation warning and point at [rules](https:/
 scheduler.alpha.kubernetes.io/node-selector=pool=tenant
 ```
 
-With PodNodeSelector enabled, the pause pod's `spec.nodeSelector.pool` is `tenant` and it lands on `capsule-worker`, which is the node the lab labels. The control plane is not labeled, so it is not a candidate.
+With PodNodeSelector enabled, the pause pod's `spec.nodeSelector.pool` is `tenant` and it lands on `capsule-worker`, which is the node the lab labels. The control plane is not labeled, so it is not a candidate. The annotation, the plugin, and what placement does not isolate are in [how node placement works](node-placement.md).
 
 ## 11. Cordon and a promoted ServiceAccount
 
@@ -197,7 +199,7 @@ kubectl --as alice --as-group projectcapsule.dev \
   -n solar-system label serviceaccount gitops owner.projectcapsule.dev/promote=true
 ```
 
-The Tenant status then lists `system:serviceaccount:solar-system:gitops` as an owner, and that account can create namespaces. This is enabled by `allowServiceAccountPromotion` in the chart values. A real token for that ServiceAccount does not carry the group `projectcapsule.dev`. Add the ServiceAccount, or the group `system:serviceaccounts:solar-system`, to `CapsuleConfiguration.spec.users` before you depend on it outside of impersonation. [Permissions](https://projectcapsule.dev/docs/tenants/permissions/).
+The Tenant status then lists `system:serviceaccount:solar-system:gitops` as an owner, and that account can create namespaces. This is enabled by `allowServiceAccountPromotion` in the chart values. A real token for that ServiceAccount does not carry the group `projectcapsule.dev`. Add the ServiceAccount, or the group `system:serviceaccounts:solar-system`, to `CapsuleConfiguration.spec.users` before you depend on it outside of impersonation. [Permissions](https://projectcapsule.dev/docs/tenants/permissions/). Cordon, deletion protection, and promotion are in [how tenant operations work](tenant-operations.md).
 
 ## 12. Capsule Proxy
 
@@ -224,4 +226,4 @@ solar-system
 
 Alice's owner `proxySettings` on the Tenant ask for the same two kinds. Owner proxy settings and GlobalProxySettings both apply only on the proxy path. They do not create ClusterRoleBindings.
 
-For a UI or an SSO flow, stop here and read [Gangplank](https://projectcapsule.dev/docs/proxy/gangplank/) rather than handing out the CSR script.
+For a UI or an SSO flow, stop here and read [Gangplank](https://projectcapsule.dev/docs/proxy/gangplank/) rather than handing out the CSR script. The proxy path, CA, and GlobalProxySettings are in [how Capsule Proxy works](capsule-proxy.md). Headlamp and Teleport are the impersonating apps on the [overview](https://projectcapsule.dev/docs/overview/) diagram. How they reach this proxy is in [Teleport and Headlamp impersonation](impersonating-apps.md).

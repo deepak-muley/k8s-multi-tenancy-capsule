@@ -16,7 +16,19 @@ Capsule 0.15.2's release notes say the project supports the latest Kubernetes mi
 
 ## Start here
 
-Read [how to build real multi-tenancy](docs/building-multi-tenancy.md), then run the labs and follow [the feature walkthrough](docs/walkthrough.md).
+Read [how to build real multi-tenancy](docs/building-multi-tenancy.md), then run the labs and follow [the feature walkthrough](docs/walkthrough.md). Dedicated notes:
+
+| Topic | Doc |
+| --- | --- |
+| Tenants, owners, RBAC | [tenants and permissions](docs/tenants-and-permissions.md) |
+| Workload and edge admission | [admission](docs/admission.md) |
+| LimitRange, ConfigMap, NetworkPolicy copies | [replication](docs/replication.md) |
+| Shared budgets, pools, custom counts | [resource quotas](docs/resource-quotas.md) |
+| Default-deny and same-tenant allow | [network policies](docs/network-policies.md) |
+| Filtered `kubectl get ns` | [Capsule Proxy](docs/capsule-proxy.md) |
+| Headlamp and Teleport | [impersonating apps](docs/impersonating-apps.md) |
+| Node pools | [node placement](docs/node-placement.md) |
+| Cordon, deletion protection, GitOps owner | [tenant operations](docs/tenant-operations.md) |
 
 ```bash
 ./scripts/create-cluster.sh
@@ -32,19 +44,19 @@ You need Docker, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/), Helm 3
 
 | Lab | What you see | Official page |
 | --- | --- | --- |
-| Tenant and TenantOwner | `solar` and `wind`, users alice and bob | [Tenants](https://projectcapsule.dev/docs/tenants/), [Permissions](https://projectcapsule.dev/docs/tenants/permissions/) |
-| Namespace self-service | Prefix, label allow-list, namespace quota | [Quickstart](https://projectcapsule.dev/docs/quickstart/), [Rules](https://projectcapsule.dev/docs/tenants/rules/) |
-| RBAC | Owner is admin in tenant namespaces only. A group owner. A view-only user | [Permissions](https://projectcapsule.dev/docs/tenants/permissions/) |
-| Workload rules | Prod pods must be Guaranteed. Registries are allow-listed | [Workload enforcement](https://projectcapsule.dev/docs/rules/enforcement/workloads/) |
-| GlobalResourceQuota | One pod budget shared by every solar namespace | [GlobalResourceQuota](https://projectcapsule.dev/docs/resource-management/globalresourcequota/) |
-| ResourcePool | The team claims CPU from a pool the admin published | [Resource pools](https://projectcapsule.dev/docs/resource-management/resourcepools/) |
-| GlobalCustomQuota | Count ConfigMaps that carry a label | [Custom quotas](https://projectcapsule.dev/docs/resource-management/customquotas/) |
-| Replication | LimitRange in prod namespaces. A ConfigMap rendered per tenant | [GlobalTenantResource](https://projectcapsule.dev/docs/replications/global/), [TenantResource](https://projectcapsule.dev/docs/replications/tenant/) |
-| Network | Default-deny, same-tenant allow, cross-tenant timeout | [Networking best practices](https://projectcapsule.dev/docs/operating/best-practices/networking/) |
-| Edge tenant | Hostnames, IngressClass, Service types, StorageClass, priority, runtime, pull policy | [Enforcement](https://projectcapsule.dev/docs/tenants/enforcement/) |
-| Placement | Pods pinned to nodes labeled `pool=tenant` | [PodNodeSelector](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#podnodeselector) |
-| Operations | Cordon, deletion protection, ServiceAccount promotion | [Administration](https://projectcapsule.dev/docs/tenants/administration/) |
-| Capsule Proxy | `kubectl get ns` shows only that user's namespaces | [Proxy](https://projectcapsule.dev/docs/proxy/) |
+| Tenant and TenantOwner | `solar` and `wind`, users alice and bob | [Tenants](https://projectcapsule.dev/docs/tenants/), [how tenants work](docs/tenants-and-permissions.md) |
+| Namespace self-service | Prefix, label allow-list, namespace quota | [Quickstart](https://projectcapsule.dev/docs/quickstart/), [how tenants work](docs/tenants-and-permissions.md) |
+| RBAC | Owner is admin in tenant namespaces only. A group owner. A view-only user | [Permissions](https://projectcapsule.dev/docs/tenants/permissions/), [how tenants work](docs/tenants-and-permissions.md) |
+| Workload rules | Prod pods must be Guaranteed. Registries are allow-listed | [Workload enforcement](https://projectcapsule.dev/docs/rules/enforcement/workloads/), [how admission works](docs/admission.md) |
+| GlobalResourceQuota | One pod budget shared by every solar namespace | [GlobalResourceQuota](https://projectcapsule.dev/docs/resource-management/globalresourcequota/), [how quotas work](docs/resource-quotas.md) |
+| ResourcePool | The team claims CPU from a pool the admin published | [Resource pools](https://projectcapsule.dev/docs/resource-management/resourcepools/), [how quotas work](docs/resource-quotas.md) |
+| GlobalCustomQuota | Count ConfigMaps that carry a label | [Custom quotas](https://projectcapsule.dev/docs/resource-management/customquotas/), [how quotas work](docs/resource-quotas.md) |
+| Replication | LimitRange in prod namespaces. A ConfigMap rendered per tenant | [GlobalTenantResource](https://projectcapsule.dev/docs/replications/global/), [how replication works](docs/replication.md) |
+| Network | Default-deny, same-tenant allow, cross-tenant timeout | [Networking best practices](https://projectcapsule.dev/docs/operating/best-practices/networking/), [how network policies work](docs/network-policies.md) |
+| Edge tenant | Hostnames, IngressClass, Service types, StorageClass, priority, runtime, pull policy | [Enforcement](https://projectcapsule.dev/docs/tenants/enforcement/), [how admission works](docs/admission.md) |
+| Placement | Pods pinned to nodes labeled `pool=tenant` | [PodNodeSelector](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#podnodeselector), [how placement works](docs/node-placement.md) |
+| Operations | Cordon, deletion protection, ServiceAccount promotion | [Administration](https://projectcapsule.dev/docs/tenants/administration/), [how operations work](docs/tenant-operations.md) |
+| Capsule Proxy | `kubectl get ns` shows only that user's namespaces | [Proxy](https://projectcapsule.dev/docs/proxy/), [how the proxy works](docs/capsule-proxy.md) |
 
 Manifests live in `demo/manifests/`. The assertions live in `scripts/run-labs.sh`.
 

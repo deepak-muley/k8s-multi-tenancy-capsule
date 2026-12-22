@@ -1,5 +1,5 @@
 # Pods in this tenant are pinned to nodes labeled pool=tenant.
-# Requires the PodNodeSelector admission plugin. KinD enables it by default.
+# Requires the PodNodeSelector admission plugin. This lab enables it in demo/kind.yaml.
 # https://projectcapsule.dev/docs/tenants/enforcement/#nodeselector
 # https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/#podnodeselector
 apiVersion: capsule.clastix.io/v1beta2
